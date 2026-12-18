@@ -19,7 +19,7 @@ def open_pull_request(workspace: Path, repo_dir: Path, repo: str, branch: str, b
     dest.mkdir(parents=True, exist_ok=True)
     for f in workspace.glob("*.tf"):
         shutil.copy2(f, dest / f.name)
-    body = (workspace / "PR_DESCRIPTION.md").read_text()
+    body = (workspace / "PR_DESCRIPTION.md").read_text(encoding="utf-8")
 
     def git(*args: str) -> None:
         subprocess.run(["git", *args], cwd=repo_dir, check=True, capture_output=True, text=True)

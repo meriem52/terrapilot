@@ -42,7 +42,7 @@ def test_agent_fixes_until_checks_pass(tools, monkeypatch):
     assert state["attempts"] == 1
     assert [h["passed"] for h in state["history"]] == [False, True]
     assert "Unsupported argument" in llm.prompts[1][-1]["content"]  # the error went back to the model
-    assert (Path(state["workspace"]) / "PR_DESCRIPTION.md").read_text().startswith("Creates a private bucket.")
+    assert (Path(state["workspace"]) / "PR_DESCRIPTION.md").read_text(encoding="utf-8").startswith("Creates a private bucket.")
     assert (Path(state["workspace"]) / "variables.tf").exists()
 
 

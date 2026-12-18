@@ -64,9 +64,9 @@ class KnowledgeBase:
     def from_dirs(cls, modules_dir: Path, rules_dir: Path) -> KnowledgeBase:
         chunks: list[Chunk] = []
         for readme in sorted(Path(modules_dir).glob("*/README.md")):
-            chunks.append(Chunk(source=f"module:{readme.parent.name}", title=readme.parent.name, text=readme.read_text()))
+            chunks.append(Chunk(source=f"module:{readme.parent.name}", title=readme.parent.name, text=readme.read_text(encoding="utf-8")))
         for rules in sorted(Path(rules_dir).glob("*.md")):
-            for section in _split_numbered(rules.read_text()):
+            for section in _split_numbered(rules.read_text(encoding="utf-8")):
                 chunks.append(Chunk(source=f"rules:{rules.stem}", title=section[:60], text=section))
         return cls(chunks)
 

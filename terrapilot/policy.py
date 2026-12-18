@@ -41,7 +41,7 @@ class Finding:
 def check_sources(workdir: Path) -> list[Finding]:
     findings: list[Finding] = []
     for tf in sorted(Path(workdir).glob("*.tf")):
-        text = tf.read_text()
+        text = tf.read_text(encoding="utf-8")
         for m in _SECRET.finditer(text):
             line = text[: m.start()].count("\n") + 1
             findings.append(Finding("secrets", "error", f"{tf.name}:{line}", "hard-coded secret; use a sensitive variable"))

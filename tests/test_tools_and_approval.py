@@ -57,7 +57,7 @@ def test_approval_is_bound_to_the_exact_plan(tools):
 
 def test_explain_plan_lists_actions(tools):
     ws = Path(tools.create_workspace("explain"))
-    (ws / "plan.json").write_text(json.dumps({"resource_changes": [
+    (ws / "plan.json").write_text(encoding="utf-8", data=json.dumps({"resource_changes": [
         {"address": "module.b.aws_s3_bucket.this", "type": "aws_s3_bucket", "change": {"actions": ["create"]}},
         {"address": "module.vm.aws_instance.this", "type": "aws_instance", "change": {"actions": ["delete", "create"]}},
     ]}))

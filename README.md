@@ -69,6 +69,18 @@ terrapilot apply workspaces/<name>      # interactive human approval
 terrapilot audit --last 20
 ```
 
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/meriem52/terrapilot; cd terrapilot
+py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+winget install Hashicorp.Terraform          # then open a new terminal
+$env:ANTHROPIC_API_KEY = "sk-ant-..."
+pytest -v
+python evals\run_evals.py
+```
+
 ### Models
 
 | Setting | Default | |

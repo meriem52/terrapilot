@@ -59,7 +59,7 @@ def test_large_instance_in_dev_blocks():
 
 
 def test_secrets_in_sources(tmp_path):
-    (tmp_path / "main.tf").write_text('variable "x" {}\nlocals {\n  db_password = "SuperSecret123"\n}\n')
+    (tmp_path / "main.tf").write_text(encoding="utf-8", data='variable "x" {}\nlocals {\n  db_password = "SuperSecret123"\n}\n')
     found = policy.check_sources(tmp_path)
     assert [f.rule for f in found] == ["secrets"]
     assert found[0].address == "main.tf:3"

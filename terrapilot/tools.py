@@ -69,8 +69,8 @@ class Toolbox:
         mod = self.settings.modules_dir / name
         if not _NAME.match(name.replace("_", "-")) or not mod.is_dir():
             raise ToolError(f"unknown module: {name}")
-        parts = [(mod / "README.md").read_text()]
-        parts.append("## variables.tf\n```hcl\n" + (mod / "variables.tf").read_text() + "```")
+        parts = [(mod / "README.md").read_text(encoding="utf-8")]
+        parts.append("## variables.tf\n```hcl\n" + (mod / "variables.tf").read_text(encoding="utf-8") + "```")
         return "\n\n".join(parts)
 
     @audited
@@ -89,7 +89,8 @@ class Toolbox:
         return str(path)
 
     def module_source(self, workspace: Path, module: str) -> str:
-        return os.path.relpath(self.settings.modules_dir / module, workspace)
+        # Terraform wants forward slashes in local module sources, on Windows too.
+        return Path(os.path.relpath(self.settings.modules_dir / module, workspace)).as_posix()
 
     @audited
     def write_files(self, workspace: str, files: dict[str, str]) -> list[str]:
@@ -102,14 +103,14 @@ class Toolbox:
                 raise ToolError(f"refused path: {name}")
             if target.name.endswith("_override.tf"):
                 raise ToolError("override files are reserved for the sandbox")
-            target.write_text(content.rstrip() + "\n")
+            target.write_text(encoding="utf-8", data=content.rstrip() + "\n")
             written.append(target.name)
         return written
 
     @audited
     def read_files(self, workspace: str) -> dict[str, str]:
         root = self._workspace(workspace)
-        return {p.name: p.read_text() for p in sorted(root.glob("*.tf"))}
+        return {p.name: p.read_text(encoding="utf-8") for p in sorted(root.glob("*.tf"))}
 
     # ---- checks ----------------------------------------------------------------------------
     @audited
@@ -145,7 +146,7 @@ class Toolbox:
             "plan_counts": next((r.data.get("counts") for r in results if r.name == "plan" and r.data), None),
         }
         report["passed"] = not report["blocking"]
-        (root / "checks.json").write_text(json.dumps(report, indent=2))
+        (root / "checks.json").write_text(encoding="utf-8", data=json.dumps(report, indent=2))
         return report
 
     @audited
@@ -155,7 +156,7 @@ class Toolbox:
         plan_file = root / "plan.json"
         if not plan_file.exists():
             raise ToolError("no plan yet: run the checks first")
-        plan = json.loads(plan_file.read_text())
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
         icons = {"create": "+", "update": "~", "delete": "-", "read": "<=", "no-op": " "}
         lines = []
         for rc in plan.get("resource_changes", []):

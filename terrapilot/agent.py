@@ -155,7 +155,7 @@ class TerraPilotAgent:
                                         findings=report["findings"] or "none", notes=state.get("notes") or "none")
         summary = self.llm.complete(prompts.SYSTEM, [{"role": "user", "content": prompt}], max_tokens=1200).strip()
         summary = re.sub(r"^NOTES:\s*", "", summary)
-        (Path(state["workspace"]) / "PR_DESCRIPTION.md").write_text(_pr_body(state, summary, resources))
+        (Path(state["workspace"]) / "PR_DESCRIPTION.md").write_text(encoding="utf-8", data=_pr_body(state, summary, resources))
         return {"status": status, "summary": summary}
 
     def give_up(self, state: AgentState) -> AgentState:

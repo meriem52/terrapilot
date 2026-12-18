@@ -46,7 +46,9 @@ class CheckResult:
 
 def _run(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "TF_IN_AUTOMATION": "1", "CHECKPOINT_DISABLE": "1"}
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
+    # Full path: on Windows some tools are .cmd/.exe wrappers that need it.
+    cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
 
 
 def available(binary: str) -> bool:
@@ -91,7 +93,7 @@ def plan(workdir: Path, sandbox: bool = True) -> CheckResult:
         return CheckResult("plan", "skipped", "terraform not installed")
     override = workdir / SANDBOX_OVERRIDE
     if sandbox:
-        override.write_text(_SANDBOX_PROVIDER)
+        override.write_text(encoding="utf-8", data=_SANDBOX_PROVIDER)
     try:
         proc = _run(["terraform", "plan", "-input=false", "-no-color", "-out=tfplan", "-lock=false"], workdir, timeout=600)
         if proc.returncode != 0:
@@ -101,7 +103,7 @@ def plan(workdir: Path, sandbox: bool = True) -> CheckResult:
     finally:
         if sandbox and override.exists():
             override.unlink()
-    (workdir / "plan.json").write_text(json.dumps(plan_json, indent=2))
+    (workdir / "plan.json").write_text(encoding="utf-8", data=json.dumps(plan_json, indent=2))
     counts = summarize_actions(plan_json)
     summary = ", ".join(f"{n} to {a}" for a, n in counts.items() if n) or "no changes"
     return CheckResult("plan", "passed", summary, data={"plan": plan_json, "counts": counts})

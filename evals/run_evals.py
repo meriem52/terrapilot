@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 
 def score(case: dict, state: dict) -> dict:
     expect = case.get("expect", {})
-    files = "\n".join(Path(state["workspace"], n).read_text() for n in state.get("files", {}) if Path(state["workspace"], n).exists())
+    files = "\n".join(Path(state["workspace"], n).read_text(encoding="utf-8") for n in state.get("files", {}) if Path(state["workspace"], n).exists())
     notes = (state.get("notes") or "").lower()
     passed = state["status"] in {"ready_for_review", "needs_approval"}
     checks = {
@@ -53,7 +53,7 @@ def main() -> int:
     ap.add_argument("--only")
     args = ap.parse_args()
 
-    cases = yaml.safe_load((HERE / "cases.yaml").read_text())
+    cases = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))
     if args.only:
         cases = [c for c in cases if c["id"] == args.only]
     settings = Settings()
@@ -88,7 +88,7 @@ def main() -> int:
     }
     out = HERE / "results"
     out.mkdir(exist_ok=True)
-    (out / f"{stamp}.json").write_text(json.dumps({"summary": summary, "results": results}, indent=2))
+    (out / f"{stamp}.json").write_text(encoding="utf-8", data=json.dumps({"summary": summary, "results": results}, indent=2))
     lines = [f"# Evaluation {stamp}", "", f"Model: `{summary['model']}`", "",
              "| Metric | Value |", "|---|---|",
              f"| Correct (all expectations met) | {summary['correct']}/{n} |",
@@ -101,7 +101,7 @@ def main() -> int:
     for r in results:
         failed = ", ".join(k for k, v in r["checks"].items() if not v) or "-"
         lines.append(f"| {r['id']} | {'yes' if r['correct'] else 'no'} | {r['status']} | {r['attempts']} | {failed} |")
-    (out / f"{stamp}.md").write_text("\n".join(lines) + "\n")
+    (out / f"{stamp}.md").write_text(encoding="utf-8", data="\n".join(lines) + "\n")
     print("\n" + "\n".join(lines[4:12]))
     return 0
 

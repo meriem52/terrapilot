@@ -12,7 +12,7 @@ pytestmark = pytest.mark.skipif(shutil.which("terraform") is None, reason="terra
 def load(tools, fixture: str) -> str:
     ws = tools.create_workspace(fixture)
     modules = tools.module_source(Path(ws), "x").rsplit("/", 1)[0]
-    text = (FIXTURES / fixture / "main.tf").read_text().replace("{MODULES}", modules)
+    text = (FIXTURES / fixture / "main.tf").read_text(encoding="utf-8").replace("{MODULES}", modules)
     tools.write_files(ws, {"main.tf": text})
     return ws
 
