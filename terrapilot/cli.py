@@ -114,7 +114,15 @@ def cmd_mcp(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def force_utf8_console() -> None:
+    """Windows consoles may use a legacy code page; accents in requests and answers must not crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_console()
     parser = argparse.ArgumentParser(prog="terrapilot", description="Natural language to validated Terraform.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -46,6 +47,18 @@ class AnthropicLLM:
         return "".join(block.text for block in resp.content if block.type == "text")
 
 
+class QuotaExhausted(RuntimeError):
+    """The provider's daily quota is used up: retrying now is pointless."""
+
+
+def _retry_delay(resp) -> float | None:
+    header = resp.headers.get("retry-after")
+    if header and header.replace(".", "", 1).isdigit():
+        return float(header)
+    match = re.search(r'"retryDelay":\s*"(\d+(?:\.\d+)?)s"', resp.text)
+    return float(match.group(1)) + 1 if match else None
+
+
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
@@ -77,11 +90,14 @@ class OpenAICompatibleLLM:
                     raise
                 time.sleep(min(60, 5 * 2**attempt))
                 continue
+            if resp.status_code == 429 and "PerDay" in resp.text:
+                raise QuotaExhausted("daily quota of the model reached: try again tomorrow, or use another model or key")
             if resp.status_code not in (429, 500, 503) or attempt == self.max_retries:
+                if resp.status_code == 429:
+                    raise QuotaExhausted("rate limit still exceeded after several retries")
                 resp.raise_for_status()
                 return resp
-            retry_after = resp.headers.get("retry-after")
-            time.sleep(float(retry_after) if retry_after and retry_after.isdigit() else min(60, 5 * 2**attempt))
+            time.sleep(_retry_delay(resp) or min(90, 10 * 2**attempt))
         raise RuntimeError("unreachable")
 
     def complete(self, system: str, messages: list[dict[str, str]], max_tokens: int = 8000) -> str:

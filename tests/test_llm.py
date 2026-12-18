@@ -50,3 +50,33 @@ def test_read_timeouts_are_retried(monkeypatch):
     client.http = httpx.Client(base_url=GEMINI_BASE_URL, transport=httpx.MockTransport(handler))
     assert client.complete("s", [{"role": "user", "content": "x"}]) == "ok"
     assert len(calls) == 3
+
+
+def test_daily_quota_stops_without_retrying(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: None)
+    calls = []
+    body = {"error": {"code": 429, "details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, json=body)
+
+    client = build_llm("gemini")
+    client.http = httpx.Client(base_url=GEMINI_BASE_URL, transport=httpx.MockTransport(handler))
+    with pytest.raises(llm_mod.QuotaExhausted, match="daily quota"):
+        client.complete("s", [{"role": "user", "content": "x"}])
+    assert len(calls) == 1
+
+
+def test_per_minute_limit_waits_the_delay_google_asks_for(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    waits = []
+    monkeypatch.setattr(llm_mod.time, "sleep", waits.append)
+    responses = [httpx.Response(429, json={"error": {"details": [{"retryDelay": "34s"}]}}),
+                 httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {}})]
+    client = build_llm("gemini")
+    client.min_interval = 0
+    client.http = httpx.Client(base_url=GEMINI_BASE_URL, transport=httpx.MockTransport(lambda r: responses.pop(0)))
+    assert client.complete("s", [{"role": "user", "content": "x"}]) == "ok"
+    assert 35.0 in waits

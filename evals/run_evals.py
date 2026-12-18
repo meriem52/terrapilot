@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -21,8 +22,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from terrapilot.agent import TerraPilotAgent  # noqa: E402
+from terrapilot.cli import force_utf8_console  # noqa: E402
 from terrapilot.config import Settings  # noqa: E402
-from terrapilot.llm import build_llm  # noqa: E402
+from terrapilot.llm import QuotaExhausted, build_llm  # noqa: E402
 from terrapilot.tools import Toolbox  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -33,10 +35,11 @@ def score(case: dict, state: dict) -> dict:
     files = "\n".join(Path(state["workspace"], n).read_text(encoding="utf-8") for n in state.get("files", {}) if Path(state["workspace"], n).exists())
     notes = (state.get("notes") or "").lower()
     passed = state["status"] in {"ready_for_review", "needs_approval"}
+    flat = re.sub(r"[ \t]+", " ", files)  # terraform fmt aligns '=' with extra spaces
     checks = {
         "passes": passed == expect.get("passes", True),
-        "modules": all(f"/{m}\"" in files for m in expect.get("modules", [])),
-        "absent": all(s not in files for s in expect.get("absent", [])),
+        "modules": all(re.search(rf'source\s*=\s*"[^"]*modules/{m}/?"', files) for m in expect.get("modules", [])),
+        "absent": all(re.sub(r"[ \t]+", " ", s) not in flat for s in expect.get("absent", [])),
         "explains": not expect.get("notes_mention") or any(w.lower() in notes for w in expect["notes_mention"]),
     }
     return {
@@ -54,6 +57,7 @@ def main() -> int:
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--resume", action="store_true", help="keep finished cases of the latest results, rerun the rest")
     args = ap.parse_args()
+    force_utf8_console()
 
     cases = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))
     if args.only:
@@ -82,13 +86,19 @@ def main() -> int:
         try:
             state = TerraPilotAgent(llm, tools).run(case["request"], case["id"])
             row = score(case, state)
+        except QuotaExhausted as exc:
+            write_results(stamp, settings, llm, results)
+            print(f"\nStopped at {case['id']}: {exc}.\nResults so far are saved. Run again later with --resume to finish.")
+            return 2
         except Exception as exc:  # a crash is a failed case, not a crashed benchmark
             row = {"id": case["id"], "status": f"error: {exc}"[:80], "first_try": False, "attempts": None,
                    "checks": {}, "correct": False}
         row["seconds"] = round(time.perf_counter() - start, 1)
         row["tokens"] = llm.usage.input_tokens + llm.usage.output_tokens
         results.append(row)
-        print(f"{row['id']:<22} {'OK ' if row['correct'] else 'BAD'} {row['status']:<18} attempts={row['attempts']} {row['seconds']}s")
+        failed = ", ".join(k for k, v in row["checks"].items() if not v)
+        print(f"{row['id']:<22} {'OK ' if row['correct'] else 'BAD'} {row['status']:<18} attempts={row['attempts']} {row['seconds']}s"
+              + (f"  failed: {failed}" if failed else ""))
         write_results(stamp, settings, llm, results)  # saved after every case: an interruption loses nothing
 
     lines = write_results(stamp, settings, llm, results)

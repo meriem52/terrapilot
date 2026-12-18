@@ -26,7 +26,8 @@
 
 - id: vm-fr
   request: "Une machine virtuelle t3.medium pour un worker interne sans IP publique, en dev, owner team-etl, cost center cc-5050."
-  expect: {passes: true, modules: [network, compute_instance], absent: ["public_ip = true"]}
+  # No network was asked for: using existing VPC/subnet IDs as variables is as valid as creating one.
+  expect: {passes: true, modules: [compute_instance], absent: ["public_ip = true"]}
 
 - id: full-stack
   request: "For the orders service in dev: a network, an API server exposed on 443, and a private bucket for uploads. Owner team-orders, cost center cc-1234."
