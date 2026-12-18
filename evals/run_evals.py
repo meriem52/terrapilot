@@ -77,7 +77,7 @@ def main() -> int:
 
     n = len(results)
     summary = {
-        "model": f"{settings.provider}:{settings.model}",
+        "model": f"{settings.provider}:{getattr(llm, 'model', settings.model)}",
         "cases": n,
         "correct": sum(r["correct"] for r in results),
         "valid_first_try": sum(r["first_try"] for r in results),

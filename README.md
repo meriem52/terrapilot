@@ -60,7 +60,7 @@ git clone https://github.com/meriem52/terrapilot && cd terrapilot
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 # Terraform >= 1.5 on the PATH; tflint is optional
-export ANTHROPIC_API_KEY=...            # or see "Models" below
+export ANTHROPIC_API_KEY=...            # or TERRAPILOT_PROVIDER=gemini + GEMINI_API_KEY (free)
 
 terrapilot generate "A private encrypted bucket for invoices, dev, owner team-billing, cost center cc-4410"
 terrapilot explain workspaces/<name> "What does this create, and is anything risky?"
@@ -76,7 +76,7 @@ git clone https://github.com/meriem52/terrapilot; cd terrapilot
 py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 winget install Hashicorp.Terraform          # then open a new terminal
-$env:ANTHROPIC_API_KEY = "sk-ant-..."
+$env:TERRAPILOT_PROVIDER = "gemini"; $env:GEMINI_API_KEY = "..."   # or ANTHROPIC_API_KEY
 pytest -v
 python evals\run_evals.py
 ```
@@ -85,9 +85,11 @@ python evals\run_evals.py
 
 | Setting | Default | |
 |---|---|---|
-| `TERRAPILOT_PROVIDER` | `anthropic` | `anthropic`, or `vllm` / `openai` for any OpenAI-compatible endpoint |
-| `TERRAPILOT_MODEL` | `claude-sonnet-5-5` | model name |
-| `TERRAPILOT_OPENAI_BASE_URL` | `http://localhost:8000/v1` | e.g. an open model served with vLLM inside the network, so code never leaves it |
+| `TERRAPILOT_PROVIDER` | `anthropic` | `anthropic`, `gemini`, or `vllm` / `ollama` / `openai` for any OpenAI-compatible endpoint |
+| `TERRAPILOT_MODEL` | per provider | `claude-sonnet-5-5` for Anthropic, `gemini-3.8-flash` for Gemini |
+| `GEMINI_API_KEY` | | free key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS` | `7` for Gemini | spacing between calls, for free-tier rate limits (429s are retried) |
+| `TERRAPILOT_OPENAI_BASE_URL` | `http://localhost:8000/v1/` | e.g. an open model served with vLLM inside the network, so code never leaves it |
 
 ## Platform modules
 

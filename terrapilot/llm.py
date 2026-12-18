@@ -1,14 +1,15 @@
 """Model clients behind one small interface, so the agent does not depend on a vendor.
 
 * ``AnthropicLLM``: Claude through the Anthropic API.
-* ``OpenAICompatibleLLM``: any OpenAI-compatible endpoint, e.g. an open model served with vLLM
-  inside the company network.
+* ``OpenAICompatibleLLM``: any OpenAI-compatible endpoint: Google Gemini (free key from AI Studio),
+  or an open model served with vLLM / Ollama inside the company network.
 * ``ScriptedLLM``: returns canned answers, for tests and offline demos.
 """
 
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -45,20 +46,40 @@ class AnthropicLLM:
         return "".join(block.text for block in resp.content if block.type == "text")
 
 
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+
 class OpenAICompatibleLLM:
-    def __init__(self, model: str, base_url: str, api_key: str | None = None) -> None:
+    def __init__(self, model: str, base_url: str, api_key: str | None = None, min_interval: float = 0.0,
+                 max_retries: int = 6) -> None:
         import httpx
 
         self.model = model
         self.http = httpx.Client(base_url=base_url, timeout=300,
                                  headers={"Authorization": f"Bearer {api_key or os.getenv('OPENAI_API_KEY', 'none')}"})
         self.usage = Usage()
+        self.min_interval = min_interval  # free tiers allow only a few requests per minute
+        self.max_retries = max_retries
+        self._last_call = 0.0
+
+    def _post(self, payload: dict):
+        for attempt in range(self.max_retries + 1):
+            wait = self.min_interval - (time.monotonic() - self._last_call)
+            if wait > 0:
+                time.sleep(wait)
+            self._last_call = time.monotonic()
+            resp = self.http.post("chat/completions", json=payload)
+            if resp.status_code not in (429, 500, 503) or attempt == self.max_retries:
+                resp.raise_for_status()
+                return resp
+            retry_after = resp.headers.get("retry-after")
+            time.sleep(float(retry_after) if retry_after and retry_after.isdigit() else min(60, 5 * 2**attempt))
+        raise RuntimeError("unreachable")
 
     def complete(self, system: str, messages: list[dict[str, str]], max_tokens: int = 8000) -> str:
         payload = {"model": self.model, "max_tokens": max_tokens, "temperature": 0,
                    "messages": [{"role": "system", "content": system}, *messages]}
-        resp = self.http.post("/chat/completions", json=payload)
-        resp.raise_for_status()
+        resp = self._post(payload)
         data = resp.json()
         usage = data.get("usage", {})
         self.usage.add(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
@@ -79,9 +100,21 @@ class ScriptedLLM:
         return self.responses.pop(0)
 
 
-def build_llm(provider: str, model: str, base_url: str | None = None) -> LLM:
+DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-3.8-flash"}
+
+
+def build_llm(provider: str, model: str | None = None, base_url: str | None = None) -> LLM:
+    model = model or DEFAULT_MODELS.get(provider, "")
     if provider == "anthropic":
         return AnthropicLLM(model)
-    if provider in {"openai", "vllm"}:
-        return OpenAICompatibleLLM(model, base_url or "http://localhost:8000/v1")
+    if provider == "gemini":
+        key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        if not key:
+            raise RuntimeError("set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)")
+        interval = float(os.getenv("TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS", "7"))
+        return OpenAICompatibleLLM(model, GEMINI_BASE_URL, api_key=key, min_interval=interval)
+    if provider in {"openai", "vllm", "ollama"}:
+        default = "http://localhost:11434/v1/" if provider == "ollama" else "http://localhost:8000/v1/"
+        interval = float(os.getenv("TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS", "0"))
+        return OpenAICompatibleLLM(model, base_url or default, min_interval=interval)
     raise ValueError(f"unknown provider: {provider}")
