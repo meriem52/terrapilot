@@ -1,0 +1,13 @@
+{
+  "summary": {
+    "model": "gemini:gemini-3.8-flash",
+    "cases": 0,
+    "correct": 0,
+    "valid_first_try": 0,
+    "valid_final": 0,
+    "avg_attempts": 0.0,
+    "avg_seconds": 0.0,
+    "avg_tokens": 0
+  },
+  "results": []
+}

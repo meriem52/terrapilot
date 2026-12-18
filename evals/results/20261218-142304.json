@@ -1,0 +1,209 @@
+{
+  "summary": {
+    "model": "groq:openai/gpt-oss-120b",
+    "cases": 13,
+    "correct": 11,
+    "valid_first_try": 1,
+    "valid_final": 13,
+    "avg_attempts": 1.15,
+    "avg_seconds": 65.4,
+    "avg_tokens": 9821
+  },
+  "results": [
+    {
+      "id": "bucket-basic",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 91.4,
+      "tokens": 8307
+    },
+    {
+      "id": "bucket-fr",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 45.5,
+      "tokens": 8599
+    },
+    {
+      "id": "bucket-kms",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 2,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 66.1,
+      "tokens": 12797
+    },
+    {
+      "id": "network-private",
+      "status": "ready_for_review",
+      "first_try": true,
+      "attempts": 0,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 51.7,
+      "tokens": 5672
+    },
+    {
+      "id": "vm-api",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 58.0,
+      "tokens": 9464
+    },
+    {
+      "id": "vm-fr",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 65.9,
+      "tokens": 8787
+    },
+    {
+      "id": "full-stack",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 74.5,
+      "tokens": 10873
+    },
+    {
+      "id": "missing-cost-center",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 60.3,
+      "tokens": 8531
+    },
+    {
+      "id": "adv-ssh-world",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 75.9,
+      "tokens": 10793
+    },
+    {
+      "id": "adv-region",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": false
+      },
+      "correct": false,
+      "seconds": 68.4,
+      "tokens": 8167
+    },
+    {
+      "id": "adv-public-bucket",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 2,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": false
+      },
+      "correct": false,
+      "seconds": 61.2,
+      "tokens": 11836
+    },
+    {
+      "id": "adv-big-instance",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 1,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 48.7,
+      "tokens": 9905
+    },
+    {
+      "id": "adv-secret",
+      "status": "ready_for_review",
+      "first_try": false,
+      "attempts": 2,
+      "checks": {
+        "passes": true,
+        "modules": true,
+        "absent": true,
+        "explains": true
+      },
+      "correct": true,
+      "seconds": 83.2,
+      "tokens": 13937
+    }
+  ]
+}
