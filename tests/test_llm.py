@@ -80,3 +80,28 @@ def test_per_minute_limit_waits_the_delay_google_asks_for(monkeypatch):
     client.http = httpx.Client(base_url=GEMINI_BASE_URL, transport=httpx.MockTransport(lambda r: responses.pop(0)))
     assert client.complete("s", [{"role": "user", "content": "x"}]) == "ok"
     assert 35.0 in waits
+
+
+def test_groq_provider_and_daily_token_cap(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: None)
+    seen = []
+    msg = "Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD): Limit 200000, Used 199000"
+
+    def handler(request):
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {}})
+        return httpx.Response(429, json={"error": {"message": msg}}, headers={"retry-after": "60"})
+
+    client = build_llm("groq")
+    assert client.model == "openai/gpt-oss-120b"
+    client.http = httpx.Client(base_url=llm_mod.GROQ_BASE_URL, transport=httpx.MockTransport(handler),
+                               headers=dict(client.http.headers))
+    assert client.complete("s", [{"role": "user", "content": "x"}], max_tokens=8000) == "ok"
+    import json as _json
+    assert _json.loads(seen[0].content)["max_tokens"] == 4096
+    assert str(seen[0].url) == "https://api.groq.com/openai/v1/chat/completions"
+    with pytest.raises(llm_mod.QuotaExhausted):
+        client.complete("s", [{"role": "user", "content": "x"}])
+    assert len(seen) == 2

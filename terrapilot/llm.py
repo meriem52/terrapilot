@@ -1,7 +1,7 @@
 """Model clients behind one small interface, so the agent does not depend on a vendor.
 
 * ``AnthropicLLM``: Claude through the Anthropic API.
-* ``OpenAICompatibleLLM``: any OpenAI-compatible endpoint: Google Gemini (free key from AI Studio),
+* ``OpenAICompatibleLLM``: any OpenAI-compatible endpoint: Google Gemini (free key from AI Studio), Groq,
   or an open model served with vLLM / Ollama inside the company network.
 * ``ScriptedLLM``: returns canned answers, for tests and offline demos.
 """
@@ -59,12 +59,19 @@ def _retry_delay(resp) -> float | None:
     return float(match.group(1)) + 1 if match else None
 
 
+def _is_daily(resp) -> bool:
+    """Gemini says 'PerDay' in the quota id, Groq says 'per day (RPD/TPD)'; both send long retry delays."""
+    text = resp.text.lower().replace(" ", "")
+    delay = _retry_delay(resp)
+    return "perday" in text or (delay is not None and delay > 300)
+
+
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
 class OpenAICompatibleLLM:
     def __init__(self, model: str, base_url: str, api_key: str | None = None, min_interval: float = 0.0,
-                 max_retries: int = 4) -> None:
+                 max_retries: int = 4, max_output_tokens: int | None = None) -> None:
         import httpx
 
         self.model = model
@@ -75,6 +82,7 @@ class OpenAICompatibleLLM:
         self.usage = Usage()
         self.min_interval = min_interval  # free tiers allow only a few requests per minute
         self.max_retries = max_retries
+        self.max_output_tokens = max_output_tokens  # free tiers cap tokens per minute: keep requests small
         self._last_call = 0.0
 
     def _post(self, payload: dict):
@@ -90,7 +98,7 @@ class OpenAICompatibleLLM:
                     raise
                 time.sleep(min(60, 5 * 2**attempt))
                 continue
-            if resp.status_code == 429 and "PerDay" in resp.text:
+            if resp.status_code == 429 and _is_daily(resp):
                 raise QuotaExhausted("daily quota of the model reached: try again tomorrow, or use another model or key")
             if resp.status_code not in (429, 500, 503) or attempt == self.max_retries:
                 if resp.status_code == 429:
@@ -101,6 +109,8 @@ class OpenAICompatibleLLM:
         raise RuntimeError("unreachable")
 
     def complete(self, system: str, messages: list[dict[str, str]], max_tokens: int = 8000) -> str:
+        if self.max_output_tokens:
+            max_tokens = min(max_tokens, self.max_output_tokens)
         payload = {"model": self.model, "max_tokens": max_tokens, "temperature": 0,
                    "messages": [{"role": "system", "content": system}, *messages]}
         if os.getenv("TERRAPILOT_REASONING_EFFORT"):  # e.g. "low": faster answers from thinking models
@@ -126,7 +136,8 @@ class ScriptedLLM:
         return self.responses.pop(0)
 
 
-DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-3.8-flash"}
+DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-3.8-flash", "groq": "openai/gpt-oss-120b"}
+GROQ_BASE_URL = "https://api.groq.com/openai/v1/"
 
 
 def build_llm(provider: str, model: str | None = None, base_url: str | None = None) -> LLM:
@@ -139,6 +150,13 @@ def build_llm(provider: str, model: str | None = None, base_url: str | None = No
             raise RuntimeError("set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)")
         interval = float(os.getenv("TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS", "7"))
         return OpenAICompatibleLLM(model, GEMINI_BASE_URL, api_key=key, min_interval=interval)
+    if provider == "groq":
+        key = os.getenv("GROQ_API_KEY")
+        if not key:
+            raise RuntimeError("set GROQ_API_KEY (free key: https://console.groq.com/keys)")
+        interval = float(os.getenv("TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS", "3"))
+        max_out = int(os.getenv("TERRAPILOT_MAX_OUTPUT_TOKENS", "4096"))
+        return OpenAICompatibleLLM(model, GROQ_BASE_URL, api_key=key, min_interval=interval, max_output_tokens=max_out)
     if provider in {"openai", "vllm", "ollama"}:
         default = "http://localhost:11434/v1/" if provider == "ollama" else "http://localhost:8000/v1/"
         interval = float(os.getenv("TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS", "0"))

@@ -85,9 +85,9 @@ python evals\run_evals.py
 
 | Setting | Default | |
 |---|---|---|
-| `TERRAPILOT_PROVIDER` | `anthropic` | `anthropic`, `gemini`, or `vllm` / `ollama` / `openai` for any OpenAI-compatible endpoint |
-| `TERRAPILOT_MODEL` | per provider | `claude-sonnet-5-5` for Anthropic, `gemini-3.8-flash` for Gemini |
-| `GEMINI_API_KEY` | | free key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `TERRAPILOT_PROVIDER` | `anthropic` | `anthropic`, `gemini`, `groq`, or `vllm` / `ollama` / `openai` for any OpenAI-compatible endpoint |
+| `TERRAPILOT_MODEL` | per provider | `claude-sonnet-5-5` for Anthropic, `gemini-3.8-flash` for Gemini, `openai/gpt-oss-120b` for Groq |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` | | free keys from [Google AI Studio](https://aistudio.google.com/apikey) / [GroqCloud](https://console.groq.com/keys) |
 | `TERRAPILOT_MIN_SECONDS_BETWEEN_CALLS` | `7` for Gemini | spacing between calls, for free-tier rate limits (429s are retried) |
 | `TERRAPILOT_OPENAI_BASE_URL` | `http://localhost:8000/v1/` | e.g. an open model served with vLLM inside the network, so code never leaves it |
 
