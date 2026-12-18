@@ -90,7 +90,11 @@ class Toolbox:
 
     def module_source(self, workspace: Path, module: str) -> str:
         # Terraform wants forward slashes in local module sources, on Windows too.
-        return Path(os.path.relpath(self.settings.modules_dir / module, workspace)).as_posix()
+        target = self.settings.modules_dir / module
+        try:
+            return Path(os.path.relpath(target, workspace)).as_posix()
+        except ValueError:  # Windows: workspace and modules on different drives
+            return target.resolve().as_posix()
 
     @audited
     def write_files(self, workspace: str, files: dict[str, str]) -> list[str]:
