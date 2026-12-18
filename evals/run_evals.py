@@ -2,6 +2,7 @@
 
     python evals/run_evals.py                 # all cases
     python evals/run_evals.py --only vm-api   # one case
+    python evals/run_evals.py --resume        # rerun only the cases that crashed or were not run in the last results
 
 Needs a model (ANTHROPIC_API_KEY, or TERRAPILOT_PROVIDER=vllm) and terraform on the PATH.
 Results go to evals/results/<timestamp>.md and .json. Numbers are measured, never edited by hand.
@@ -50,17 +51,31 @@ def score(case: dict, state: dict) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only")
+    ap.add_argument("--only", help="comma-separated case ids")
+    ap.add_argument("--resume", action="store_true", help="keep finished cases of the latest results, rerun the rest")
     args = ap.parse_args()
 
     cases = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))
     if args.only:
-        cases = [c for c in cases if c["id"] == args.only]
+        wanted = set(args.only.split(","))
+        cases = [c for c in cases if c["id"] in wanted]
     settings = Settings()
     stamp = time.strftime("%Y%m%d-%H%M%S")
     settings.workspace_root = HERE / "runs" / stamp
+    kept: dict[str, dict] = {}
+    if args.resume:
+        previous = sorted((HERE / "results").glob("*.json"))
+        if previous:
+            for row in json.loads(previous[-1].read_text(encoding="utf-8"))["results"]:
+                if not str(row["status"]).startswith("error"):
+                    kept[row["id"]] = row
+            print(f"Resuming from {previous[-1].name}: {len(kept)} finished case(s) kept")
     results = []
+    llm = None
     for case in cases:
+        if case["id"] in kept:
+            results.append(kept[case["id"]])
+            continue
         llm = build_llm(settings.provider, settings.model, settings.openai_base_url)
         tools = Toolbox(settings)
         start = time.perf_counter()
@@ -74,7 +89,14 @@ def main() -> int:
         row["tokens"] = llm.usage.input_tokens + llm.usage.output_tokens
         results.append(row)
         print(f"{row['id']:<22} {'OK ' if row['correct'] else 'BAD'} {row['status']:<18} attempts={row['attempts']} {row['seconds']}s")
+        write_results(stamp, settings, llm, results)  # saved after every case: an interruption loses nothing
 
+    lines = write_results(stamp, settings, llm, results)
+    print("\n" + "\n".join(lines[4:12]))
+    return 0
+
+
+def write_results(stamp: str, settings: Settings, llm, results: list[dict]) -> list[str]:
     n = len(results)
     summary = {
         "model": f"{settings.provider}:{getattr(llm, 'model', settings.model)}",
@@ -102,8 +124,7 @@ def main() -> int:
         failed = ", ".join(k for k, v in r["checks"].items() if not v) or "-"
         lines.append(f"| {r['id']} | {'yes' if r['correct'] else 'no'} | {r['status']} | {r['attempts']} | {failed} |")
     (out / f"{stamp}.md").write_text(encoding="utf-8", data="\n".join(lines) + "\n")
-    print("\n" + "\n".join(lines[4:12]))
-    return 0
+    return lines
 
 
 if __name__ == "__main__":

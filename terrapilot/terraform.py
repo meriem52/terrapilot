@@ -44,8 +44,14 @@ class CheckResult:
         return {"name": self.name, "status": self.status, "summary": self.summary, "details": self.details}
 
 
+# One shared provider cache: without it every workspace downloads the AWS provider (hundreds of MB).
+PLUGIN_CACHE = Path(os.getenv("TF_PLUGIN_CACHE_DIR", Path.home() / ".terraform.d" / "plugin-cache"))
+
+
 def _run(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "TF_IN_AUTOMATION": "1", "CHECKPOINT_DISABLE": "1"}
+    PLUGIN_CACHE.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "TF_IN_AUTOMATION": "1", "CHECKPOINT_DISABLE": "1",
+           "TF_PLUGIN_CACHE_DIR": str(PLUGIN_CACHE), "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE": "1"}
     # Full path: on Windows some tools are .cmd/.exe wrappers that need it.
     cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
@@ -123,6 +129,8 @@ def tflint(workdir: Path) -> CheckResult:
 
 
 def checkov(workdir: Path, skip_checks: list[str] | None = None) -> CheckResult:
+    if os.getenv("TERRAPILOT_SKIP_CHECKOV") == "1":
+        return CheckResult("checkov", "skipped", "disabled by TERRAPILOT_SKIP_CHECKOV")
     if not available("checkov"):
         return CheckResult("checkov", "skipped", "checkov not installed")
     cmd = ["checkov", "-d", str(workdir), "--framework", "terraform", "-o", "json", "--quiet", "--compact",

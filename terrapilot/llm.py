@@ -51,11 +51,13 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 class OpenAICompatibleLLM:
     def __init__(self, model: str, base_url: str, api_key: str | None = None, min_interval: float = 0.0,
-                 max_retries: int = 6) -> None:
+                 max_retries: int = 4) -> None:
         import httpx
 
         self.model = model
-        self.http = httpx.Client(base_url=base_url, timeout=300,
+        self._timeout_errors = (httpx.TimeoutException, httpx.TransportError)
+        timeout = float(os.getenv("TERRAPILOT_HTTP_TIMEOUT", "600"))
+        self.http = httpx.Client(base_url=base_url, timeout=httpx.Timeout(timeout, connect=30),
                                  headers={"Authorization": f"Bearer {api_key or os.getenv('OPENAI_API_KEY', 'none')}"})
         self.usage = Usage()
         self.min_interval = min_interval  # free tiers allow only a few requests per minute
@@ -68,7 +70,13 @@ class OpenAICompatibleLLM:
             if wait > 0:
                 time.sleep(wait)
             self._last_call = time.monotonic()
-            resp = self.http.post("chat/completions", json=payload)
+            try:
+                resp = self.http.post("chat/completions", json=payload)
+            except self._timeout_errors:
+                if attempt == self.max_retries:
+                    raise
+                time.sleep(min(60, 5 * 2**attempt))
+                continue
             if resp.status_code not in (429, 500, 503) or attempt == self.max_retries:
                 resp.raise_for_status()
                 return resp
@@ -79,6 +87,8 @@ class OpenAICompatibleLLM:
     def complete(self, system: str, messages: list[dict[str, str]], max_tokens: int = 8000) -> str:
         payload = {"model": self.model, "max_tokens": max_tokens, "temperature": 0,
                    "messages": [{"role": "system", "content": system}, *messages]}
+        if os.getenv("TERRAPILOT_REASONING_EFFORT"):  # e.g. "low": faster answers from thinking models
+            payload["reasoning_effort"] = os.environ["TERRAPILOT_REASONING_EFFORT"]
         resp = self._post(payload)
         data = resp.json()
         usage = data.get("usage", {})

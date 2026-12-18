@@ -33,3 +33,20 @@ def test_gemini_uses_openai_endpoint_and_retries_on_rate_limit(monkeypatch):
     assert str(seen[-1].url) == GEMINI_BASE_URL + "chat/completions"
     assert seen[-1].headers["authorization"] == "Bearer test-key"
     assert (client.usage.input_tokens, client.usage.output_tokens) == (12, 3)
+
+
+def test_read_timeouts_are_retried(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: None)
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(calls) < 3:
+            raise httpx.ReadTimeout("The read operation timed out", request=request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {}})
+
+    client = build_llm("gemini")
+    client.http = httpx.Client(base_url=GEMINI_BASE_URL, transport=httpx.MockTransport(handler))
+    assert client.complete("s", [{"role": "user", "content": "x"}]) == "ok"
+    assert len(calls) == 3
