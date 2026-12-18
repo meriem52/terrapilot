@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "terrapilot": {
+      "command": "terrapilot",
+      "args": ["mcp"]
+    }
+  }
+}
