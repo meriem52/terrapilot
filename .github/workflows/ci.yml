@@ -25,7 +25,7 @@ jobs:
           terraform_version: "1.9.8"
           terraform_wrapper: false
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,adk]"
       - name: Lint
         run: ruff check .
       - name: Terraform modules

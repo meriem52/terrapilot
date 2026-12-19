@@ -6,6 +6,7 @@
     terrapilot apply workspaces/invoices-dev          # asks a human to type the plan code
     terrapilot audit
     terrapilot mcp [--http]
+    terrapilot adk "a private encrypted bucket for invoices, dev, owner team-billing"   # Google ADK agent
 """
 
 from __future__ import annotations
@@ -114,6 +115,21 @@ def cmd_mcp(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_adk(args: argparse.Namespace, settings: Settings) -> int:
+    try:
+        from .adk_agent import run
+    except ImportError:
+        print('The ADK agent needs Google ADK: pip install -e ".[adk]" (Python 3.11+)')
+        return 1
+    from .tools import Toolbox
+
+    result = run(args.request, Toolbox(settings), workspace_name=args.name)
+    print(result["answer"])
+    if args.verbose:
+        print("\nTool calls: " + ", ".join(result["tool_calls"]))
+    return 0
+
+
 def force_utf8_console() -> None:
     """Windows consoles may use a legacy code page; accents in requests and answers must not crash."""
     for stream in (sys.stdout, sys.stderr):
@@ -154,6 +170,12 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("mcp", help="run the MCP server")
     m.add_argument("--http", action="store_true")
     m.set_defaults(fn=cmd_mcp)
+
+    k = sub.add_parser("adk", help="same job, with the Google ADK agent: the model chooses the tool calls")
+    k.add_argument("request")
+    k.add_argument("--name", help="workspace name (default: the agent chooses)")
+    k.add_argument("--verbose", action="store_true", help="list the tool calls")
+    k.set_defaults(fn=cmd_adk)
 
     args = parser.parse_args(argv)
     return args.fn(args, Settings())

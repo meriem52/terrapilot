@@ -53,6 +53,18 @@ terrapilot mcp --http     # streamable HTTP on :8765
 
 Tools: `search_modules`, `read_module`, `platform_rules`, `create_workspace`, `write_terraform_files`, `run_checks`, `explain_plan`, `audit_trail`. Read-only tools carry the MCP `read_only_hint` annotation. See `.mcp.json.example`.
 
+## Google ADK agent
+
+TerraPilot also ships as an agent for Google's [Agent Development Kit](https://google.github.io/adk-docs/) (`terrapilot/adk_agent.py`). The LangGraph agent follows a fixed path; the ADK agent gets the same tools and decides the order itself, which makes it easy to compare the two designs. The guarantees do not change: the tools are the audited `Toolbox` methods, files stay in the workspace, and `apply` is not a tool.
+
+```bash
+pip install -e ".[adk]"                 # Python 3.11+
+terrapilot adk "A private encrypted bucket for invoices, dev, owner team-billing, cost center cc-4410" --verbose
+adk web adk_agents                      # ADK dev UI with traces, http://localhost:8000
+```
+
+Models: Claude through the Anthropic API by default, `TERRAPILOT_PROVIDER=gemini` with `GEMINI_API_KEY` or `GOOGLE_API_KEY`, or any LiteLLM model id in `TERRAPILOT_MODEL` with `pip install "google-adk[extensions]"`. The agent can also be used as a sub-agent of a larger ADK system: `from terrapilot.adk_agent import build_agent`.
+
 ## Quick start
 
 ```bash
@@ -136,6 +148,7 @@ Unit tests cover retrieval, every policy, workspace confinement, audit, approval
 ```
 terrapilot/
   agent.py        LangGraph agent: retrieve, generate, check, fix, summarize
+  adk_agent.py    the same job as a Google ADK agent (the model picks the tool calls)
   tools.py        audited, workspace-confined tools
   mcp_server.py   the tools over MCP
   terraform.py    terraform / tflint / checkov wrappers
@@ -145,6 +158,7 @@ terrapilot/
   knowledge.py    BM25 retrieval over module docs and rules
   llm.py          Anthropic, OpenAI-compatible (vLLM), scripted
   cli.py          command line
+adk_agents/       entry point for `adk web` / `adk run`
 modules/          platform Terraform modules
 rules/            platform rules (read by the agent)
 policies/         the same rules in Rego for Conftest/OPA
